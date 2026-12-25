@@ -230,6 +230,17 @@
     .shop-homebar { padding: 8px 16px 0; }
     .shop-home-hint { display: inline-flex; gap: 5px; }
   }
+
+  /* ===== Category pop-up drop-down ===== */
+  .shop-cat-dd { position: relative; }
+  .shop-cat-toggle { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--blue); background: #fff; color: var(--blue); font: 700 13px 'Manrope', sans-serif; cursor: pointer; text-align: left; }
+  .shop-cat-toggle #shopCatToggleLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shop-cat-caret { transition: transform .2s; font-size: 11px; }
+  .shop-cat-dd.open .shop-cat-caret { transform: rotate(180deg); }
+  .shop-cat-dd.open .shop-cat-toggle { background: #EFF6FF; }
+  .shop-cat-dd .shop-cat-chips { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 950; background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.22); padding: 8px; flex-direction: column; flex-wrap: nowrap; max-height: 60vh; overflow-y: auto; overflow-x: hidden; min-width: 260px; }
+  .shop-cat-dd.open .shop-cat-chips { display: flex; }
+  .shop-cat-dd .shop-cat-chip { width: 100%; flex: 0 0 auto; white-space: normal; }
   .shop-select {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: #fff; color: var(--text); font-size: 13px; font-weight: 600;
@@ -354,8 +365,7 @@
     .shop-hero { padding: 80px 16px 12px; }
     .shop-layout { flex-direction: column; padding: 8px 16px 70px; gap: 12px; }
     .shop-sidebar { width: 100%; position: static; }
-    .shop-cat-chips { flex-direction: row; flex-wrap: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding-bottom: 6px; }
-    .shop-cat-chip { width: auto; flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+    .shop-cat-dd .shop-cat-chips { max-height: 55vh; }
     .shop-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   }
   @media (max-width: 560px) {
@@ -1195,7 +1205,7 @@
   <p>Search products, filter by category, stock, offers, and price.</p>
 </section>
 
-<div class="shop-homebar"><a href="index.html" class="shop-home-btn" onclick="return safeGoHome()"><i class="fas fa-house"></i> Home</a><span class="shop-home-sep">/</span><span>Shop</span><span class="shop-home-hint"><i class="fas fa-arrows-left-right"></i> Swipe the categories to browse</span></div>
+<div class="shop-homebar"><a href="index.html" class="shop-home-btn" onclick="return safeGoHome()"><i class="fas fa-house"></i> Home</a><span class="shop-home-sep">/</span><span>Shop</span><span class="shop-home-hint"><i class="fas fa-layer-group"></i> Tap Category to pick one</span></div>
 <!-- SHOP LAYOUT: SIDEBAR + MAIN -->
 <div class="shop-layout">
   <!-- SIDEBAR FILTERS -->
@@ -1210,8 +1220,11 @@
 
     <div class="shop-filter-group">
       <label>Category</label>
-      <div class="shop-cat-chips" id="shopCategoryChips" role="list" aria-label="Product categories">
+      <div class="shop-cat-dd" id="shopCatDD">
+      <button type="button" class="shop-cat-toggle" id="shopCatToggle" aria-haspopup="true" aria-expanded="false" onclick="toggleCatMenu()"><i class="fas fa-layer-group"></i> <span id="shopCatToggleLabel">All categories</span> <i class="fas fa-chevron-down shop-cat-caret"></i></button>
+      <div class="shop-cat-chips" id="shopCategoryChips" role="menu" aria-label="Product categories">
         <button class="shop-cat-chip active" data-cat="all" type="button"><i class="fas fa-border-all"></i> <span class="chip-label">All categories</span></button>
+      </div>
       </div>
     </div>
 
@@ -2304,16 +2317,28 @@ function onStoreSearch(input) {
 }
 
 // ===== CATEGORY CHIPS =====
+function toggleCatMenu(force) {
+  var dd = document.getElementById('shopCatDD'); if (!dd) return;
+  var open = typeof force === 'boolean' ? force : !dd.classList.contains('open');
+  dd.classList.toggle('open', open);
+  var t = document.getElementById('shopCatToggle'); if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('click', function(e) {
+  var dd = document.getElementById('shopCatDD');
+  if (dd && dd.classList.contains('open') && !dd.contains(e.target)) toggleCatMenu(false);
+});
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') toggleCatMenu(false); });
 function setActiveChip(category) {
   document.querySelectorAll('.shop-cat-chip').forEach(function(c) {
     c.classList.toggle('active', c.getAttribute('data-cat') === category);
   });
+  var lbl = document.getElementById('shopCatToggleLabel');
+  if (lbl) lbl.textContent = category === 'all' ? 'All categories' : category;
 }
 function selectShopCategory(category, el) {
   activeStoreFilter = category;
   setActiveChip(category);
-  var act = document.querySelector('.shop-cat-chip.active');
-  if (act && act.scrollIntoView) { try { act.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) {} }
+  toggleCatMenu(false);
   renderStoreProducts();
 }
 
