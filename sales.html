@@ -1915,6 +1915,57 @@ async function loadStoreProducts() {
   } catch(e) { allStoreProducts = []; console.error('loadStoreProducts:', e); }
   renderCategoryChips();
   renderStoreProducts();
+  importKit();
+}
+
+// ===== PARTS LIST SENT FROM JTES ROVERLAB =====
+// Link form: /sales#kit=PRODUCT_ID:QTY,PRODUCT_ID:QTY&project=Name&miss=Part|Part
+// Only ids and quantities are taken from the link; names and prices come from the store.
+var kitImported = false;
+function importKit() {
+  if (kitImported || !location.hash || location.hash.indexOf('kit=') < 0 || !allStoreProducts.length) return;
+  kitImported = true;
+  var q = new URLSearchParams(location.hash.slice(1));
+  var added = [], out = [];
+  String(q.get('kit') || '').split(',').slice(0, 60).forEach(function(pair) {
+    var bits = pair.split(':'), id = bits[0], want = Math.min(99, Math.max(1, parseInt(bits[1], 10) || 1));
+    var p = allStoreProducts.find(function(x) { return x.id === id; });
+    if (!p) return;
+    var stock = (p.stock === undefined || p.stock === null || p.stock === '') ? null : parseInt(p.stock, 10);
+    if (stock !== null && !(stock > 0)) { out.push(want + ' \u00d7 ' + p.name); return; }
+    var qty = stock === null ? want : Math.min(want, stock);
+    var had = cart[id] ? cart[id].qty : 0;
+    cart[id] = { id: id, name: p.name, price: parseFloat(p.price) || 0, icon: p.icon || OKU_CAT_ICONS[p.category] || 'fas fa-box',
+      image: p.imageUrl || (p.imageUrls && p.imageUrls[0]) || '', qty: Math.max(had, qty) };
+    added.push(qty + ' \u00d7 ' + p.name);
+    if (qty < want) out.push((want - qty) + ' more \u00d7 ' + p.name);
+  });
+  String(q.get('miss') || '').split('|').slice(0, 40).forEach(function(n) { if (n) out.push(n.slice(0, 80)); });
+  history.replaceState(null, '', location.pathname + location.search);
+  updateCartUI();
+  showKitNote(String(q.get('project') || 'your project').slice(0, 80), added, out);
+  openCart();
+}
+function showKitNote(project, added, out) {
+  var drawer = document.getElementById('cartDrawer'), list = document.getElementById('cartItemsContainer');
+  if (!drawer || !list) return;
+  var old = document.getElementById('kitNote'); if (old) old.remove();
+  var box = document.createElement('div'); box.id = 'kitNote';
+  box.style.cssText = 'margin:10px 14px 0;padding:10px 12px;border:1px solid #D8DEE9;border-radius:12px;background:#F4F6FA;font-size:12.5px;line-height:1.45;max-height:34vh;overflow:auto;color:#14213D';
+  var line = function(tag, text, css) { var n = document.createElement(tag); n.textContent = text; if (css) n.style.cssText = css; box.appendChild(n); return n; };
+  var group = function(title, items) { if (!items.length) return; line('div', title, 'font-weight:700;margin-top:6px'); var ul = line('ul', '', 'margin:2px 0 0 18px'); items.forEach(function(t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); };
+  line('div', 'Parts for \u201c' + project + '\u201d from JTES RoverLab', 'font-weight:700');
+  line('div', added.length ? 'Check the list below before you add anything else.' : 'None of these parts is in stock right now.');
+  group('Added to your cart', added);
+  group('Not added: out of stock or not listed', out);
+  if (out.length) {
+    var a = line('a', 'Ask JTES about these on WhatsApp', 'display:inline-block;margin-top:8px;font-weight:700;color:#2355B8');
+    a.href = 'https://wa.me/' + (window.JTES_WA_NUMBER || '233548029027') + '?text=' + encodeURIComponent('Hello JTES, I need these parts for ' + project + ':\n- ' + out.join('\n- '));
+    a.target = '_blank'; a.rel = 'noopener';
+  }
+  var close = line('button', 'OK, got it', 'display:block;margin-top:8px;border:1px solid #D8DEE9;background:#fff;border-radius:999px;padding:5px 14px;font-weight:700;cursor:pointer');
+  close.onclick = function() { box.remove(); };
+  drawer.insertBefore(box, list);
 }
 
 // ===== PRODUCT DETAIL SHEET =====
